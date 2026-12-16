@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>Rob Run Community Sales Board</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--text:#f4f7fb;--muted:#9aabc2;--green:#57e39a;--line:#2a3a52;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1b3150 0%,var(--bg) 58%);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);padding:22px}
+.app{width:min(100%,900px);margin:auto}header{text-align:center;margin:10px 0 22px}.logo{color:var(--green);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase}h1{font-size:clamp(27px,6vw,38px);margin:8px 0}.sub,.muted{color:var(--muted);font-size:13px}
+.card{background:linear-gradient(160deg,#17263b,#111b2b);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 15px 45px #0004;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 15px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;color:#c5d1e1;font-size:12px;font-weight:700;margin-bottom:7px}.field input{width:100%;background:#0b1422;border:1px solid #344760;border-radius:11px;padding:13px;color:white;font-size:16px;outline:none}.field input:focus{border-color:var(--green)}
+button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:10px;padding:11px 14px;font-weight:750;cursor:pointer}button.primary{background:#176343;border-color:#23865b;color:white}button.danger{color:#ffaaaa;border-color:#70404a;background:#321e2a}button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#0e1929;border:1px solid var(--line);border-radius:14px;padding:14px}.stat span{display:block;color:var(--muted);font-size:11px;font-weight:700}.stat strong{display:block;font-size:clamp(20px,4vw,27px);margin-top:5px;overflow-wrap:anywhere}
+.status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:12px}.dot{width:8px;height:8px;border-radius:50%;background:#e5b75b}.dot.live{background:var(--green);box-shadow:0 0 9px #57e39a}
+.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px}td.num{text-align:right;font-variant-numeric:tabular-nums}th.num{text-align:right}.player{font-weight:750}.mine{font-size:10px;color:var(--green);margin-left:5px}.rowactions{display:flex;gap:6px;justify-content:flex-end}.rowactions button{padding:6px 9px;font-size:11px}.empty{text-align:center;padding:30px;color:var(--muted);font-size:13px}.notice{border:1px solid #6b5530;background:#2b2417;color:#f1d59c;border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin-bottom:14px}.error{color:#ffaaaa;font-size:12px;margin-top:10px;white-space:pre-wrap}.hidden{display:none!important}.foot{text-align:center;color:var(--muted);font-size:11px;line-height:1.5;margin:18px auto;max-width:680px}
+@media(max-width:600px){body{padding:13px}.card{padding:15px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:span 2}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><div class="logo">◆ Rob Run Community</div><h1>Community Sales Board</h1><div class="sub">Plan your sales, compare trunk space and see the community total.</div></header>
+
+<div id="setupNotice" class="notice hidden"><b>Almost ready:</b> the site owner still needs to add the Supabase Project URL and anon/publishable key in this HTML file, and run the supplied SQL setup script.</div>
+<section class="card">
+<h2 id="formTitle">Add your planned sale</h2>
+<div class="grid">
+  <div class="field"><label for="player">Player / Discord name</label><input id="player" maxlength="32" placeholder="e.g. Numzz"></div>
+  <div class="field"><label for="amount">Original sale value ($)</label><input id="amount" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 100000"></div>
+</div>
+<div class="actions"><button class="primary" id="saveBtn">Add sale to community board</button><button id="cancelBtn" class="hidden">Cancel edit</button></div>
+<div id="formError" class="error"></div>
+<div class="status"><span id="statusDot" class="dot"></span><span id="statusText">Connecting to the shared board…</span></div>
+</section>
+
+<section class="card">
+<h2>Community totals</h2>
+<div class="stats">
+<div class="stat"><span>PLANNED SALES</span><strong id="count">0</strong></div>
+<div class="stat"><span>BOOSTED COMMUNITY VALUE</span><strong id="total">$0</strong></div>
+<div class="stat"><span>TOTAL TRUNK SPACE</span><strong id="trunks">0</strong></div>
+</div>
+</section>
+
+<section class="card">
+<h2>Everyone's planned sales</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Player</th><th class="num">Original sale</th><th class="num">After +30%</th><th class="num">Trunk space</th><th class="num">Actions</th></tr></thead>
+<tbody id="salesBody"><tr><td colspan="5" class="empty">Loading community sales…</td></tr></tbody>
+</table></div>
+<div id="boardError" class="error"></div>
+</section>
+<p class="foot">Sales Center boost: 30%. Each full $25,000 payout stack uses 1 trunk space. Incomplete stacks are rounded down. You can edit or delete only sales submitted from this browser/account.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* SITE OWNER: replace these two placeholders with your Supabase Project URL and anon/publishable key.
+   Never put your Supabase service_role or secret key in this file. */
+const SUPABASE_URL = "https://sbqxdjssnhqrkngbfhog.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_gwG1BZJy3uB8tbv_dku6Zg_aqKhUK1m";
+
+const $ = id => document.getElementById(id);
+const fmt = n => "$" + Math.floor(n).toLocaleString("en-US");
+const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("PASTE_") && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes("PASTE_");
+let client = null, currentUser = null, rows = [], editingId = null, channel = null;
+
+function calc(original){const boosted=Number(original)*1.30;const stacks=Math.floor(boosted/25000);return {boosted,stacks,paid:stacks*25000};}
+function setStatus(message,live=false){$("statusText").textContent=message;$("statusDot").className=live?"dot live":"dot";}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function render(){
+  const body=$("salesBody");
+  const sorted=[...rows].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  let total=0,trunks=0;
+  sorted.forEach(r=>{const c=calc(r.original_amount);total+=c.boosted;trunks+=c.stacks;});
+  $("count").textContent=sorted.length.toLocaleString("en-US");
+  $("total").textContent=fmt(total);
+  $("trunks").textContent=trunks.toLocaleString("en-US");
+  if(!sorted.length){body.innerHTML='<tr><td colspan="5" class="empty">No sales yet. Be the first to add one!</td></tr>';return;}
+  body.innerHTML=sorted.map(r=>{
+    const c=calc(r.original_amount), mine=r.owner_id===currentUser?.id;
+    const actions=mine?`<div class="rowactions"><button data-edit="${r.id}">Edit</button><button class="danger" data-delete="${r.id}">Delete</button></div>`:'<span class="muted">—</span>';
+    return `<tr><td class="player">${escapeHtml(r.player_name)}${mine?'<span class="mine">YOU</span>':''}</td><td class="num">${fmt(r.original_amount)}</td><td class="num">${fmt(c.boosted)}</td><td class="num">${c.stacks.toLocaleString("en-US")}</td><td class="num">${actions}</td></tr>`;
+  }).join("");
+  body.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>startEdit(b.dataset.edit)));
+  body.querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>removeSale(b.dataset.delete)));
+}
+function startEdit(id){const r=rows.find(x=>x.id===id);if(!r||r.owner_id!==currentUser?.id)return;editingId=id;$("player").value=r.player_name;$("amount").value=r.original_amount;$("formTitle").textContent="Edit your planned sale";$("saveBtn").textContent="Save changes";$("cancelBtn").classList.remove("hidden");$("formError").textContent="";window.scrollTo({top:0,behavior:"smooth"});}
+function resetForm(){editingId=null;$("player").value="";$("amount").value="";$("formTitle").textContent="Add your planned sale";$("saveBtn").textContent="Add sale to community board";$("cancelBtn").classList.add("hidden");$("formError").textContent="";}
+$("cancelBtn").addEventListener("click",resetForm);
+async function saveSale(){
+  $("formError").textContent="";
+  const name=$("player").value.trim(), amount=Number($("amount").value);
+  if(!name||name.length>32){$("formError").textContent="Enter a player name (maximum 32 characters).";return;}
+  if(!Number.isFinite(amount)||amount<=0||amount>1e12){$("formError").textContent="Enter a valid sale amount greater than zero.";return;}
+  $("saveBtn").disabled=true;
+  try{
+    const payload={player_name:name,original_amount:Math.floor(amount)};
+    let result;
+    if(editingId) result=await client.from("rob_run_sales").update(payload).eq("id",editingId).select().single();
+    else result=await client.from("rob_run_sales").insert(payload).select().single();
+    if(result.error)throw result.error;
+    resetForm();await loadRows();
+  }catch(e){$("formError").textContent=e.message||"Could not save your sale.";}
+  finally{$("saveBtn").disabled=false;}
+}
+async function removeSale(id){
+  if(!confirm("Delete your planned sale?"))return;
+  $("boardError").textContent="";
+  const {error}=await client.from("rob_run_sales").delete().eq("id",id);
+  if(error)$("boardError").textContent=error.message;else await loadRows();
+}
+$("saveBtn").addEventListener("click",saveSale);
+async function loadRows(){
+  const {data,error}=await client.from("rob_run_sales").select("id,player_name,original_amount,owner_id,created_at").order("created_at",{ascending:false});
+  if(error){$("boardError").textContent=error.message;return;}
+  rows=data||[];$("boardError").textContent="";render();
+}
+async function init(){
+  if(!configured){$("setupNotice").classList.remove("hidden");setStatus("Waiting for the site owner to finish Supabase setup.");$("salesBody").innerHTML='<tr><td colspan="5" class="empty">The shared board has not been connected yet.</td></tr>';return;}
+  try{
+    client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+    let {data:{session}}=await client.auth.getSession();
+    if(!session){const {data,error}=await client.auth.signInAnonymously();if(error)throw error;session=data.session;}
+    currentUser=session.user;
+    await loadRows();
+    channel=client.channel("rob-run-sales-live").on("postgres_changes",{event:"*",schema:"public",table:"rob_run_sales"},()=>loadRows()).subscribe(status=>{
+      if(status==="SUBSCRIBED")setStatus("Live — changes sync for everyone.",true);
+      else if(status==="CHANNEL_ERROR")setStatus("Live updates unavailable; refresh to see new sales.");
+    });
+    setStatus("Connected — loading live updates…",true);
+  }catch(e){setStatus("Connection/setup error.");$("boardError").textContent=e.message||String(e);}
+}
+init();
+</script>
+</body>
+</html>
