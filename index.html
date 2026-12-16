@@ -51,6 +51,19 @@ button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:1
 </section>
 
 <section class="card">
+  <h2>Admin Controls</h2>
+  <p style="color:#9aabc2;font-size:12px">
+    Admin only. This will permanently clear everyone's sales.
+  </p>
+
+  <button class="danger" id="resetBoardBtn">
+    Reset Entire Sales Board
+  </button>
+
+  <span id="resetStatus"></span>
+</section>
+  
+<section class="card">
 <h2>Everyone's planned sales</h2>
 <div class="tablewrap"><table>
 <thead><tr><th>Player</th><th class="num">Original sale</th><th class="num">After +30%</th><th class="num">Trunk space</th><th class="num">Actions</th></tr></thead>
