@@ -12,6 +12,7 @@
 .card{background:linear-gradient(160deg,#17263b,#111b2b);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 15px 45px #0004;margin-bottom:16px}
 h2{font-size:18px;margin:0 0 15px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;color:#c5d1e1;font-size:12px;font-weight:700;margin-bottom:7px}.field input{width:100%;background:#0b1422;border:1px solid #344760;border-radius:11px;padding:13px;color:white;font-size:16px;outline:none}.field input:focus{border-color:var(--green)}
 button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:10px;padding:11px 14px;font-weight:750;cursor:pointer}button.primary{background:#176343;border-color:#23865b;color:white}button.danger{color:#ffaaaa;border-color:#70404a;background:#321e2a}button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
+.adminHint{color:var(--muted);font-size:12px;line-height:1.5;margin:0 0 12px}.adminActions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#0e1929;border:1px solid var(--line);border-radius:14px;padding:14px}.stat span{display:block;color:var(--muted);font-size:11px;font-weight:700}.stat strong{display:block;font-size:clamp(20px,4vw,27px);margin-top:5px;overflow-wrap:anywhere}
 .status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:12px}.dot{width:8px;height:8px;border-radius:50%;background:#e5b75b}.dot.live{background:var(--green);box-shadow:0 0 9px #57e39a}
 .tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px}td.num{text-align:right;font-variant-numeric:tabular-nums}th.num{text-align:right}.player{font-weight:750}.mine{font-size:10px;color:var(--green);margin-left:5px}.rowactions{display:flex;gap:6px;justify-content:flex-end}.rowactions button{padding:6px 9px;font-size:11px}.empty{text-align:center;padding:30px;color:var(--muted);font-size:13px}.notice{border:1px solid #6b5530;background:#2b2417;color:#f1d59c;border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin-bottom:14px}.error{color:#ffaaaa;font-size:12px;margin-top:10px;white-space:pre-wrap}.hidden{display:none!important}.foot{text-align:center;color:var(--muted);font-size:11px;line-height:1.5;margin:18px auto;max-width:680px}
@@ -41,6 +42,12 @@ button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:1
 <div class="stat"><span>BOOSTED COMMUNITY VALUE</span><strong id="total">$0</strong></div>
 <div class="stat"><span>TOTAL TRUNK SPACE</span><strong id="trunks">0</strong></div>
 </div>
+</section>
+
+<section class="card">
+<h2>Admin controls</h2>
+<p class="adminHint">For the board administrator only. Resetting permanently deletes every planned sale for everyone.</p>
+<div class="adminActions"><button class="danger" id="resetBoardBtn" type="button">Reset entire sales board</button><span class="muted" id="resetStatus" aria-live="polite"></span></div>
 </section>
 
 <section class="card">
@@ -112,6 +119,25 @@ async function removeSale(id){
   if(error)$("boardError").textContent=error.message;else await loadRows();
 }
 $("saveBtn").addEventListener("click",saveSale);
+$("resetBoardBtn").addEventListener("click",async()=>{
+  const password=prompt("Enter the board admin password:");
+  if(password===null)return;
+  if(!password){$("resetStatus").textContent="Password is required.";return;}
+  if(!confirm("FINAL WARNING: This will permanently delete ALL sales from the shared board. Continue?"))return;
+  const btn=$("resetBoardBtn");btn.disabled=true;$("resetStatus").textContent="Resetting…";
+  try{
+    const response=await fetch(SUPABASE_URL+"/functions/v1/reset-sales",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"x-admin-password":password},
+      body:JSON.stringify({confirm:"RESET_ALL_SALES"})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Reset failed ("+response.status+").");
+    await loadRows();
+    $("resetStatus").textContent="Board cleared successfully.";
+  }catch(e){$("resetStatus").textContent=e.message||"Reset failed.";}
+  finally{btn.disabled=false;}
+});
 async function loadRows(){
   const {data,error}=await client.from("rob_run_sales").select("id,player_name,original_amount,owner_id,created_at").order("created_at",{ascending:false});
   if(error){$("boardError").textContent=error.message;return;}
