@@ -21,7 +21,7 @@ button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:1
 .queueForm{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.queueList{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:7px}.queueItem{display:flex;align-items:center;gap:12px;background:#0e1929;border:1px solid var(--line);border-radius:11px;padding:10px 12px}.queueNumber{width:29px;height:29px;display:grid;place-items:center;border-radius:9px;background:#1a3b32;color:var(--green);font-weight:850;font-variant-numeric:tabular-nums}.queueName{font-weight:750}.queueFull{color:#f1d59c;font-size:12px;margin-top:10px}
 @media(max-width:600px){.queueForm{grid-template-columns:1fr}.queueForm button{width:100%}}
 
-</style>
+.bottomReset{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:16px 0 28px}.bottomReset button{min-width:190px}@media(max-width:600px){.bottomReset{align-items:flex-end;flex-direction:column}}\n</style>
 </head>
 <body>
 <main class="app">
@@ -51,11 +51,7 @@ button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:1
 
 
 
-<section class="card">
-<h2>Admin controls</h2>
-<p class="adminHint">For the board administrator only. Resetting permanently deletes every planned sale for everyone.</p>
-<div class="adminActions"><button class="danger" id="resetBoardBtn" type="button">Reset entire sales board</button><span class="muted" id="resetStatus" aria-live="polite"></span></div>
-</section>
+
 
 
   
@@ -68,6 +64,10 @@ button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:1
 <div id="boardError" class="error"></div>
 </section>
 <p class="foot">Sales Center boost: 30%. Each full $25,000 payout stack uses 1 trunk space. Incomplete stacks are rounded down. You can edit or delete only sales submitted from this browser/account.</p>
+<div class="bottomReset">
+  <button class="danger" id="resetBoardBtn" type="button">Reset entire sales board</button>
+  <span class="muted" id="resetStatus" aria-live="polite"></span>
+</div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -134,33 +134,17 @@ async function removeSale(id){
 $("saveBtn").addEventListener("click",saveSale);
 
 $("resetBoardBtn").addEventListener("click",async()=>{
-  if(!confirm("WARNING: This will permanently delete ALL sales for everyone. Are you sure?"))return;
-
+  if(!confirm("Reset the entire planned sales board for everyone? This permanently deletes all planned sales."))return;
   const btn=$("resetBoardBtn");
   btn.disabled=true;
   $("resetStatus").textContent="Resetting…";
-
   try{
-    const {data:{session}}=await client.auth.getSession();
-    if(!session)throw new Error("Please refresh the page and try again.");
-
-    const response=await fetch(SUPABASE_URL+"/functions/v1/reset-sales",{
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json",
-        "apikey":SUPABASE_ANON_KEY,
-        "Authorization":"Bearer "+session.access_token
-      },
-      body:JSON.stringify({})
-    });
-
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(result.error||"Reset failed ("+response.status+").");
-
+    const {error}=await client.rpc("reset_rob_run_sales");
+    if(error)throw error;
     await loadRows();
-    $("resetStatus").textContent="Board cleared successfully!";
+    $("resetStatus").textContent="Sales board reset successfully.";
   }catch(e){
-    $("resetStatus").textContent=e.message||"Reset failed.";
+    $("resetStatus").textContent=e.message||"Reset failed. Run the reset SQL setup in Supabase.";
   }finally{
     btn.disabled=false;
   }
