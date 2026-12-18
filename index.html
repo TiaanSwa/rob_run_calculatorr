@@ -84,8 +84,8 @@ button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:1
 <section class="card">
 <h2>Everyone's planned sales</h2>
 <div class="tablewrap"><table>
-<thead><tr><th>Player</th><th class="num">Original sale</th><th class="num">After +30%</th><th class="num">Trunk space</th><th class="num">Actions</th></tr></thead>
-<tbody id="salesBody"><tr><td colspan="5" class="empty">Loading community sales…</td></tr></tbody>
+<thead><tr><th class="num">#</th><th>Player</th><th class="num">Original sale</th><th class="num">After +30%</th><th class="num">Trunk space</th><th class="num">Actions</th></tr></thead>
+<tbody id="salesBody"><tr><td colspan="6" class="empty">Loading community sales…</td></tr></tbody>
 </table></div>
 <div id="boardError" class="error"></div>
 </section>
@@ -110,17 +110,21 @@ function setStatus(message,live=false){$("statusText").textContent=message;$("st
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function render(){
   const body=$("salesBody");
-  const sorted=[...rows].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  // Keep the original submission order: first sale is #1, next sale is #2, etc.
+  const sorted=[...rows].sort((a,b)=>{
+    const timeDiff=new Date(a.created_at)-new Date(b.created_at);
+    return timeDiff || String(a.id).localeCompare(String(b.id));
+  });
   let total=0,trunks=0;
   sorted.forEach(r=>{const c=calc(r.original_amount);total+=c.boosted;trunks+=c.stacks;});
   $("count").textContent=sorted.length.toLocaleString("en-US");
   $("total").textContent=fmt(total);
   $("trunks").textContent=trunks.toLocaleString("en-US");
-  if(!sorted.length){body.innerHTML='<tr><td colspan="5" class="empty">No sales yet. Be the first to add one!</td></tr>';return;}
-  body.innerHTML=sorted.map(r=>{
+  if(!sorted.length){body.innerHTML='<tr><td colspan="6" class="empty">No sales yet. Be the first to add one!</td></tr>';return;}
+  body.innerHTML=sorted.map((r,index)=>{
     const c=calc(r.original_amount), mine=r.owner_id===currentUser?.id;
     const actions=mine?`<div class="rowactions"><button data-edit="${r.id}">Edit</button><button class="danger" data-delete="${r.id}">Delete</button></div>`:'<span class="muted">—</span>';
-    return `<tr><td class="player">${escapeHtml(r.player_name)}${mine?'<span class="mine">YOU</span>':''}</td><td class="num">${fmt(r.original_amount)}</td><td class="num">${fmt(c.boosted)}</td><td class="num">${c.stacks.toLocaleString("en-US")}</td><td class="num">${actions}</td></tr>`;
+    return `<tr><td class="num">${index+1}</td><td class="player">${escapeHtml(r.player_name)}${mine?'<span class="mine">YOU</span>':''}</td><td class="num">${fmt(r.original_amount)}</td><td class="num">${fmt(c.boosted)}</td><td class="num">${c.stacks.toLocaleString("en-US")}</td><td class="num">${actions}</td></tr>`;
   }).join("");
   body.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>startEdit(b.dataset.edit)));
   body.querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>removeSale(b.dataset.delete)));
