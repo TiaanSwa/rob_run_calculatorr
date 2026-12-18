@@ -238,7 +238,7 @@ async function registerQueuePlayer(){
     $("queuePlayer").value="";
     await loadQueue();
     $("queueFormError").style.color="var(--green)";
-    $("queueFormError").textContent=entry?.position
+    $("queueFormError").textContent=entry?.player_position
       ? "You're registered at position #"+entry.position+"."
       : "Your registration was added to the queue.";
   }catch(e){
