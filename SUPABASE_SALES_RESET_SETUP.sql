@@ -10,7 +10,7 @@ security definer
 set search_path = public
 as $$
 begin
-  delete from public.rob_run_sales;
+  delete from public.rob_run_sales where true;
 end;
 $$;
 
