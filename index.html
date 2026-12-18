@@ -17,6 +17,10 @@ button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:1
 .status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:12px}.dot{width:8px;height:8px;border-radius:50%;background:#e5b75b}.dot.live{background:var(--green);box-shadow:0 0 9px #57e39a}
 .tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px}td.num{text-align:right;font-variant-numeric:tabular-nums}th.num{text-align:right}.player{font-weight:750}.mine{font-size:10px;color:var(--green);margin-left:5px}.rowactions{display:flex;gap:6px;justify-content:flex-end}.rowactions button{padding:6px 9px;font-size:11px}.empty{text-align:center;padding:30px;color:var(--muted);font-size:13px}.notice{border:1px solid #6b5530;background:#2b2417;color:#f1d59c;border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin-bottom:14px}.error{color:#ffaaaa;font-size:12px;margin-top:10px;white-space:pre-wrap}.hidden{display:none!important}.foot{text-align:center;color:var(--muted);font-size:11px;line-height:1.5;margin:18px auto;max-width:680px}
 @media(max-width:600px){body{padding:13px}.card{padding:15px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:span 2}}
+
+.queueForm{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.queueList{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:7px}.queueItem{display:flex;align-items:center;gap:12px;background:#0e1929;border:1px solid var(--line);border-radius:11px;padding:10px 12px}.queueNumber{width:29px;height:29px;display:grid;place-items:center;border-radius:9px;background:#1a3b32;color:var(--green);font-weight:850;font-variant-numeric:tabular-nums}.queueName{font-weight:750}.queueFull{color:#f1d59c;font-size:12px;margin-top:10px}
+@media(max-width:600px){.queueForm{grid-template-columns:1fr}.queueForm button{width:100%}}
+
 </style>
 </head>
 <body>
@@ -44,24 +48,38 @@ button{border:1px solid #344760;background:#1a2940;color:#e8eef7;border-radius:1
 </div>
 </section>
 
+
+<section class="card" id="playerQueueCard">
+  <h2>Player registration order</h2>
+  <p class="adminHint">Add your name to the shared queue. Positions are assigned automatically in the order registrations are received. Maximum 15 players.</p>
+  <div class="queueForm">
+    <div class="field"><label for="queuePlayer">Your player name</label><input id="queuePlayer" maxlength="32" placeholder="Enter your name" autocomplete="nickname"></div>
+    <button class="primary" id="joinQueueBtn" type="button">Join queue</button>
+  </div>
+  <div id="queueFormError" class="error" aria-live="polite"></div>
+  <div class="status"><span id="queueStatusDot" class="dot"></span><span id="queueStatusText">Connecting to player queue…</span></div>
+  <div class="stats" style="margin-top:14px">
+    <div class="stat"><span>REGISTERED PLAYERS</span><strong id="queueCount">0 / 15</strong></div>
+    <div class="stat"><span>AVAILABLE SPOTS</span><strong id="queueRemaining">15</strong></div>
+  </div>
+  <ol class="queueList" id="queueList" aria-label="Player registration order">
+    <li class="empty">Loading player queue…</li>
+  </ol>
+  <div class="queueFull hidden" id="queueFullMessage">The queue is full. All 15 positions have been taken.</div>
+  <div class="actions">
+    <button class="danger" id="resetQueueBtn" type="button">Reset player queue</button>
+    <span class="muted" id="queueResetStatus" aria-live="polite"></span>
+  </div>
+  <p class="adminHint" style="margin:10px 0 0">Everyone can reset this player queue. Resetting does not delete community sales.</p>
+</section>
+
 <section class="card">
 <h2>Admin controls</h2>
 <p class="adminHint">For the board administrator only. Resetting permanently deletes every planned sale for everyone.</p>
 <div class="adminActions"><button class="danger" id="resetBoardBtn" type="button">Reset entire sales board</button><span class="muted" id="resetStatus" aria-live="polite"></span></div>
 </section>
 
-<section class="card">
-  <h2>Admin Controls</h2>
-  <p style="color:#9aabc2;font-size:12px">
-    Admin only. This will permanently clear everyone's sales.
-  </p>
 
-  <button class="danger" id="resetBoardBtn">
-    Reset Entire Sales Board
-  </button>
-
-  <span id="resetStatus"></span>
-</section>
   
 <section class="card">
 <h2>Everyone's planned sales</h2>
@@ -85,6 +103,7 @@ const $ = id => document.getElementById(id);
 const fmt = n => "$" + Math.floor(n).toLocaleString("en-US");
 const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("PASTE_") && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes("PASTE_");
 let client = null, currentUser = null, rows = [], editingId = null, channel = null;
+let queueRows = [], queueChannel = null;
 
 function calc(original){const boosted=Number(original)*1.30;const stacks=Math.floor(boosted/25000);return {boosted,stacks,paid:stacks*25000};}
 function setStatus(message,live=false){$("statusText").textContent=message;$("statusDot").className=live?"dot live":"dot";}
@@ -171,14 +190,97 @@ async function loadRows(){
   if(error){$("boardError").textContent=error.message;return;}
   rows=data||[];$("boardError").textContent="";render();
 }
+
+function setQueueStatus(message,live=false){
+  $("queueStatusText").textContent=message;
+  $("queueStatusDot").className=live?"dot live":"dot";
+}
+function renderQueue(){
+  const list=$("queueList");
+  const ordered=[...queueRows].sort((a,b)=>a.position-b.position);
+  $("queueCount").textContent=ordered.length+" / 15";
+  $("queueRemaining").textContent=String(Math.max(0,15-ordered.length));
+  $("queueFullMessage").classList.toggle("hidden",ordered.length<15);
+  $("joinQueueBtn").disabled=ordered.length>=15;
+  $("queuePlayer").disabled=ordered.length>=15;
+  if(!ordered.length){
+    list.innerHTML='<li class="empty">No players registered yet. Be the first to join!</li>';
+    return;
+  }
+  list.innerHTML=ordered.map(r=>`<li class="queueItem"><span class="queueNumber">${r.position}</span><span class="queueName">${escapeHtml(r.player_name)}</span></li>`).join("");
+}
+async function loadQueue(){
+  const {data,error}=await client.from("rob_run_queue").select("id,position,player_name,created_at").order("position",{ascending:true});
+  if(error){
+    $("queueFormError").textContent=error.message;
+    setQueueStatus("Player queue setup is incomplete.");
+    return;
+  }
+  queueRows=data||[];
+  $("queueFormError").textContent="";
+  renderQueue();
+}
+async function registerQueuePlayer(){
+  $("queueFormError").textContent="";
+  $("queueFormError").style.color="";
+  const name=$("queuePlayer").value.trim();
+  if(!name||name.length>32){
+    $("queueFormError").textContent="Enter a player name (maximum 32 characters).";
+    return;
+  }
+  const btn=$("joinQueueBtn");
+  btn.disabled=true;
+  btn.textContent="Joining…";
+  try{
+    const {data,error}=await client.rpc("register_rob_run_player",{p_player_name:name});
+    if(error)throw error;
+    const entry=Array.isArray(data)?data[0]:data;
+    $("queuePlayer").value="";
+    await loadQueue();
+    $("queueFormError").style.color="var(--green)";
+    $("queueFormError").textContent=entry?.position
+      ? "You're registered at position #"+entry.position+"."
+      : "Your registration was added to the queue.";
+  }catch(e){
+    $("queueFormError").style.color="var(--red)";
+    $("queueFormError").textContent=e.message||"Could not join the player queue.";
+    await loadQueue();
+  }finally{
+    btn.textContent="Join queue";
+    btn.disabled=queueRows.length>=15;
+  }
+}
+async function resetPlayerQueue(){
+  if(!confirm("Reset the player queue for everyone? This will remove all player registrations. It will NOT delete community sales."))return;
+  const btn=$("resetQueueBtn");
+  btn.disabled=true;
+  $("queueResetStatus").textContent="Resetting…";
+  try{
+    const {error}=await client.rpc("reset_rob_run_queue");
+    if(error)throw error;
+    await loadQueue();
+    $("queueResetStatus").textContent="Player queue reset successfully.";
+    $("queueFormError").textContent="";
+  }catch(e){
+    $("queueResetStatus").textContent=e.message||"Could not reset the player queue.";
+  }finally{
+    btn.disabled=false;
+  }
+}
+$("joinQueueBtn").addEventListener("click",registerQueuePlayer);
+$("queuePlayer").addEventListener("keydown",e=>{if(e.key==="Enter")registerQueuePlayer();});
+$("resetQueueBtn").addEventListener("click",resetPlayerQueue);
+
 async function init(){
-  if(!configured){$("setupNotice").classList.remove("hidden");setStatus("Waiting for the site owner to finish Supabase setup.");$("salesBody").innerHTML='<tr><td colspan="5" class="empty">The shared board has not been connected yet.</td></tr>';return;}
+  if(!configured){$("setupNotice").classList.remove("hidden");$("joinQueueBtn").disabled=true;$("queuePlayer").disabled=true;$("resetQueueBtn").disabled=true;setQueueStatus("Waiting for the site owner to finish Supabase setup.");setStatus("Waiting for the site owner to finish Supabase setup.");$("salesBody").innerHTML='<tr><td colspan="5" class="empty">The shared board has not been connected yet.</td></tr>';return;}
   try{
     client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
     let {data:{session}}=await client.auth.getSession();
     if(!session){const {data,error}=await client.auth.signInAnonymously();if(error)throw error;session=data.session;}
     currentUser=session.user;
     await loadRows();
+    await loadQueue();
+    queueChannel=client.channel("rob-run-queue-live").on("postgres_changes",{event:"*",schema:"public",table:"rob_run_queue"},()=>loadQueue()).subscribe(status=>{if(status==="SUBSCRIBED")setQueueStatus("Live — queue updates sync for everyone.",true);else if(status==="CHANNEL_ERROR")setQueueStatus("Live updates unavailable; refresh to see new players.");});
     channel=client.channel("rob-run-sales-live").on("postgres_changes",{event:"*",schema:"public",table:"rob_run_sales"},()=>loadRows()).subscribe(status=>{
       if(status==="SUBSCRIBED")setStatus("Live — changes sync for everyone.",true);
       else if(status==="CHANNEL_ERROR")setStatus("Live updates unavailable; refresh to see new sales.");
