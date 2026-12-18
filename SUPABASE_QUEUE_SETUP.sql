@@ -19,7 +19,7 @@ create policy "Anyone can view the player queue"
   using (true);
 
 create or replace function public.register_rob_run_player(p_player_name text)
-returns table(position integer, player_name text)
+returns table(player_position integer, player_name text)
 language plpgsql
 security definer
 set search_path = public
